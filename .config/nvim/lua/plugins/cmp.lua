@@ -21,17 +21,14 @@ return {
           },
         },
       },
+
       -- completion menu behavior
       completion = {
         list = { selection = { auto_insert = true } }, -- inserts potential selection when scrolling through list
         documentation = {
           auto_show = true,
-          window = {
-            border = "rounded",
-          },
         },
         menu = {
-          border = "rounded",
           -- how the items are drawn (shown) in the menu, example below
           -- [LSP]  ctx.source_name  kind_icon  kind
           draw = {

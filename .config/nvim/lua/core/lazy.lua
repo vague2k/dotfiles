@@ -20,7 +20,6 @@ require("lazy").setup({
   -- how the Lazy ui looks
   ui = {
     backdrop = 100, -- backdrop opacity, 100 is transparent
-    border = "rounded", -- rounded borders
     title = "Lazy.nvim", -- only applies when border is not "none"
     title_pos = "center", -- only applies when border is not "none"
   },

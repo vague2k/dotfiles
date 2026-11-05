@@ -28,7 +28,6 @@ return {
       float = {
         focusable = false,
         style = "minimal",
-        border = "rounded",
         source = true,
       },
     })
