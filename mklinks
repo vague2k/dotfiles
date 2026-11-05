@@ -91,18 +91,6 @@ for entry in "$DOTDIR/.local/state/"*; do
 done
 
 echo
-echo "applications -> $APPLICATIONS"
-if [ "$WSL" = true ]; then
-    echo "  skip     applications (desktop only)"
-else
-    mkdir -p "$APPLICATIONS"
-    for entry in "$DOTDIR/.local/share/applications/"*; do
-        [ -e "$entry" ] || continue # check if the path exists, otherwise skip
-        mklink "$entry" "$APPLICATIONS/$(basename "$entry")"
-    done
-fi
-
-echo
 echo "themes -> $DATA/themes"
 if [ "$WSL" = true ]; then
     echo "  skip     themes (desktop only)"
