@@ -2,6 +2,7 @@ require("modules.monitors")
 require("modules.autostart")
 require("modules.animations")
 require("modules.keybinds")
+require("modules.switcher")
 require("modules.rules")
 
 hl.env("XCURSOR_SIZE", "24")

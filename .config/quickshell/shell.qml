@@ -7,6 +7,7 @@ import "bluetooth"
 import "wallpaper"
 import "notifications"
 import "polkit"
+import "switcher"
 
 ShellRoot {
     Bar {}
@@ -22,4 +23,6 @@ ShellRoot {
     NotificationPopup {}
 
     PolkitPanel {}
+
+    Switcher {}
 }

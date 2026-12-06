@@ -112,15 +112,10 @@ Singleton {
         })
     }
 
-    // load the outline font by path. the -200, -300 and -filled files share the
-    // "tabler-icons" family name, and a lookup by name can pick one of those
-    FontLoader {
-        id: tablerIcons
-        source: "file:///usr/share/fonts/TTF/tabler-icons.ttf"
-    }
-
     readonly property string fontFamily: "Iosevka Nerd Font Mono"
-    readonly property string iconFont: tablerIcons.name
+    // ~/.config/fontconfig/fonts.conf hides the -200, -300 and -filled files,
+    // which share this family name, so this resolves to the outline font
+    readonly property string iconFont: "tabler-icons"
     readonly property int fontSize: 14
     readonly property int iconSize: 20
     // icons inside panels and icon buttons
