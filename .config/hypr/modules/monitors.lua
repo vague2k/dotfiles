@@ -1,14 +1,14 @@
--- DP-2 (Acer VG240Y P, 1920x1080), primary anchored at 0x0.
+-- Acer VG240Y P (1920x1080), primary anchored at 0x0.
 hl.monitor({
-  output = "DP-2",
+  output = "desc:Acer Technologies VG240Y P 0x0401B47D",
   mode = "preferred",
   position = "0x0",
   scale = 1,
 })
 
--- DP-1 (Acer K242HYL, 1920x1080), stacked above primary
+-- Acer K242HYL (1920x1080), stacked above primary
 hl.monitor({
-  output = "DP-1",
+  output = "desc:Acer Technologies K242HYL TBNAA005853B",
   mode = "preferred",
   position = "0x-1080",
   scale = 1,
