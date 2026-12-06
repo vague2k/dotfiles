@@ -2,15 +2,18 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import QtQuick
-import "../theme"
+import "../common"
 
+// a tab per window on this screen, with a live preview of the hovered one
 Row {
     id: root
 
-    property var monitor
+    required property var screen
     property int maxWidth: 800
-    property var hoveredButton: null
-    // Order tabs by workspace id (address breaks a tie so windows on the same workspace keep their order instead of shuffling when the model updates)
+    property Item hovered: null
+
+    readonly property var monitor: Hyprland.monitorFor(screen)
+    // by workspace, then address so tabs on one workspace don't shuffle on updates
     readonly property var windows: Hyprland.toplevels.values.filter(window => window.monitor?.name === monitor?.name && window.workspace?.id > 0).sort((a, b) => a.workspace.id - b.workspace.id || (a.address < b.address ? -1 : a.address > b.address ? 1 : 0))
     readonly property int tabWidth: Math.min(220, Math.max(0, Math.floor((maxWidth - Math.max(0, windows.length - 1) * spacing) / Math.max(1, windows.length))))
 
@@ -20,86 +23,82 @@ Row {
         model: root.windows
 
         Rectangle {
-            id: taskButton
+            id: tab
             required property var modelData
             readonly property var entry: DesktopEntries.heuristicLookup(modelData?.wayland?.appId || modelData?.lastIpcObject?.class || "")
 
             width: root.tabWidth
-            implicitHeight: 28
-            color: modelData.activated ? Theme.bgSelected : taskMouse.containsMouse ? Theme.bgHover : Theme.bgSurface
-            border.color: modelData.activated ? Theme.accentPrimary : Theme.bgBorder
+            implicitHeight: Theme.controlHeight
+            // the focused window is marked like the current page in a nav bar
+            color: mouse.containsMouse ? Theme.bgHover : "transparent"
+            border.color: modelData.activated ? Qt.alpha(Theme.accentPrimary, 0.5) : Theme.bgBorder
             border.width: 1
+
+            // a window can close while hovered, drop the stale reference
+            Component.onDestruction: if (root.hovered === tab)
+                root.hovered = null
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
                 x: 8
-                width: taskButton.width - 20
+                width: tab.width - 20
                 spacing: Theme.spacing
 
                 Image {
-                    id: taskIcon
+                    id: icon
                     anchors.verticalCenter: parent.verticalCenter
                     width: Theme.iconSize
                     height: Theme.iconSize
-                    source: Quickshell.iconPath(taskButton.entry?.icon || "", true)
+                    source: Quickshell.iconPath(tab.entry?.icon || "", true)
                     fillMode: Image.PreserveAspectFit
-                    // No icon means no reserved space (and Row drops its spacing too)
+                    // no icon, no reserved space
                     visible: status === Image.Ready
                 }
 
-                Text {
-                    width: parent.width - (taskIcon.visible ? taskIcon.width + parent.spacing : 0)
+                StyledText {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: taskButton.modelData.title ? taskButton.modelData.title : (taskButton.entry?.name || taskButton.modelData.wayland?.appId || taskButton.modelData.lastIpcObject?.class || "App")
-                    color: Theme.textPrimary
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.fontSize
+                    width: parent.width - (icon.visible ? icon.width + parent.spacing : 0)
+                    text: tab.modelData.title || tab.entry?.name || tab.modelData.wayland?.appId || tab.modelData.lastIpcObject?.class || "App"
+                    color: tab.modelData.activated ? Theme.accentPrimary : mouse.containsMouse ? Theme.textPrimary : Theme.textSecondary
                     elide: Text.ElideRight
                 }
             }
 
             MouseArea {
-                id: taskMouse
+                id: mouse
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onContainsMouseChanged: {
                     if (containsMouse)
-                        root.hoveredButton = taskButton;
-                    else if (root.hoveredButton === taskButton)
-                        root.hoveredButton = null;
+                        root.hovered = tab;
+                    else if (root.hovered === tab)
+                        root.hovered = null;
                 }
                 onClicked: {
-                    if (modelData.activated && modelData.wayland)
-                        modelData.wayland.minimized = true;
-                    else if (modelData.wayland)
-                        modelData.wayland.activate();
+                    const window = tab.modelData;
+                    if (!window.wayland)
+                        Hyprland.dispatch("focuswindow address:" + window.address);
+                    else if (window.activated)
+                        window.wayland.minimized = true;
                     else
-                        Hyprland.dispatch("focuswindow address:" + modelData.address);
+                        window.wayland.activate();
                 }
-            }
-
-            // A window can close while its button is hovered; drop the stale ref.
-            Component.onDestruction: {
-                if (root.hoveredButton === taskButton)
-                    root.hoveredButton = null;
             }
         }
     }
 
-    // window preview when hovering on an app in the taskbar
     PanelWindow {
         id: preview
 
-        readonly property string monitorName: root.monitor ? root.monitor.name : ""
-        readonly property var previewWindow: root.hoveredButton ? root.hoveredButton.modelData : null
-        readonly property real centerX: root.hoveredButton ? root.hoveredButton.mapToItem(null, 0, 0).x + root.hoveredButton.width / 2 : 0
-
-        screen: Quickshell.screens.find(s => s.name === monitorName)
-        visible: previewWindow !== null && screen !== null && screen.name === monitorName
+        screen: root.screen
+        visible: root.hovered !== null
         color: "transparent"
         focusable: false
-        implicitHeight: card.height + card.anchors.bottomMargin
+        implicitHeight: 166
+        exclusionMode: ExclusionMode.Ignore
+        WlrLayershell.layer: WlrLayer.Overlay
+        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
         anchors {
             bottom: true
@@ -111,31 +110,23 @@ Row {
             bottom: 32
         }
 
-        exclusionMode: ExclusionMode.Ignore
-        WlrLayershell.layer: WlrLayer.Overlay
-        WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
         Rectangle {
-            id: card
+            readonly property real centerX: root.hovered ? root.hovered.mapToItem(null, 0, 0).x + root.hovered.width / 2 : 0
 
-            readonly property int padding: 4
-
-            width: 288
-            height: 162
-
-            // keep the card centered on the hovered button, clamped to the screen.
-            x: Math.max(0, Math.min(preview.width - width, preview.centerX - width / 2))
+            // centered on the hovered tab, kept on screen
+            x: Math.max(0, Math.min(preview.width - width, centerX - width / 2))
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 4
-
+            width: 288
+            height: 162
             color: Theme.bgBase
             border.color: Theme.bgBorder
             border.width: 1
 
             ScreencopyView {
                 anchors.fill: parent
-                anchors.margins: card.padding
-                captureSource: preview.previewWindow ? preview.previewWindow.wayland : null
+                anchors.margins: 4
+                captureSource: root.hovered?.modelData.wayland ?? null
                 live: true
                 paintCursor: false
             }

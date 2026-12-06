@@ -5,25 +5,19 @@ import Quickshell.Wayland
 import Quickshell.Widgets
 import QtQuick
 import QtQuick.Layouts
+import "../common"
 
-import "../theme"
-
+// polkit authentication dialog, on the focused monitor
 Scope {
     id: root
 
     readonly property var flow: agent.flow
     readonly property bool active: flow !== null && !flow.isCompleted
-    readonly property string iconSource: flow && flow.iconName && Quickshell.hasThemeIcon(flow.iconName) ? Quickshell.iconPath(flow.iconName, true) : ""
-    // show on the monitor the user is currently on
-    readonly property var focusedScreen: {
-        const monitor = Hyprland.focusedMonitor;
-        if (!monitor)
-            return null;
-        return Quickshell.screens.find(screen => screen.name === monitor.name) ?? null;
-    }
-    // message shown under the request text: PAM output, processing, or failure
-    readonly property string statusMessage: {
-        if (!flow || flow.isCompleted || flow.isCancelled)
+    readonly property bool needsInput: active && flow.isResponseRequired
+    readonly property string icon: flow?.iconName && Quickshell.hasThemeIcon(flow.iconName) ? Quickshell.iconPath(flow.iconName, true) : ""
+    // PAM output, "Checking...", or the failure message
+    readonly property string status: {
+        if (!active || flow.isCancelled)
             return "";
         if (flow.supplementaryIsError)
             return flow.supplementaryMessage;
@@ -33,7 +27,28 @@ Scope {
             return "Authentication failed. Try again.";
         return flow.supplementaryMessage;
     }
-    readonly property bool statusIsError: flow !== null && !flow.isCompleted && !flow.isCancelled && (flow.supplementaryIsError || (flow.failed && flow.isResponseRequired))
+    readonly property bool statusIsError: active && !flow.isCancelled && (flow.supplementaryIsError || (flow.failed && flow.isResponseRequired))
+
+    function identityName(identity) {
+        return identity ? identity.displayName || identity.string : "";
+    }
+
+    function focusPassword() {
+        Qt.callLater(() => password.forceActiveFocus());
+    }
+
+    function submit() {
+        if (!needsInput)
+            return;
+        flow.submit(password.text);
+        password.text = "";
+        focusPassword();
+    }
+
+    function cancel() {
+        if (active)
+            flow.cancelAuthenticationRequest();
+    }
 
     PolkitAgent {
         id: agent
@@ -43,46 +58,24 @@ Scope {
         target: root.flow
 
         function onIsResponseRequiredChanged() {
-            if (root.flow && root.flow.isResponseRequired)
-                Qt.callLater(() => passwordInput.forceActiveFocus());
+            if (root.flow?.isResponseRequired)
+                root.focusPassword();
         }
-    }
-
-    function submit() {
-        if (!root.active || !root.flow.isResponseRequired)
-            return;
-        root.flow.submit(passwordInput.text);
-        passwordInput.text = "";
-        Qt.callLater(() => passwordInput.forceActiveFocus());
-    }
-
-    function cancel() {
-        if (root.active)
-            root.flow.cancelAuthenticationRequest();
-    }
-
-    function selectIdentity(identity) {
-        if (root.flow)
-            root.flow.selectedIdentity = identity;
     }
 
     PanelWindow {
         id: panel
+
         visible: root.active
-        screen: root.focusedScreen
+        screen: Quickshell.screens.find(screen => screen.name === Hyprland.focusedMonitor?.name) ?? null
         focusable: true
         color: "transparent"
-
+        exclusionMode: ExclusionMode.Ignore
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
         WlrLayershell.namespace: "quickshell-polkit"
-        exclusionMode: ExclusionMode.Ignore
-
-        HyprlandFocusGrab {
-            windows: [panel]
-            active: panel.visible
-            onCleared: root.cancel()
-        }
+        onVisibleChanged: if (visible)
+            root.focusPassword()
 
         anchors {
             top: true
@@ -91,14 +84,10 @@ Scope {
             right: true
         }
 
-        onVisibleChanged: {
-            if (visible)
-                Qt.callLater(() => passwordInput.forceActiveFocus());
-        }
-
-        // swallow clicks outside the dialog so they don't reach windows below
-        MouseArea {
-            anchors.fill: parent
+        HyprlandFocusGrab {
+            windows: [panel]
+            active: panel.visible
+            onCleared: root.cancel()
         }
 
         Shortcut {
@@ -107,23 +96,23 @@ Scope {
             onActivated: root.cancel()
         }
 
+        // swallow clicks outside the dialog so they don't reach windows below
+        MouseArea {
+            anchors.fill: parent
+        }
+
         Rectangle {
-            id: dialog
+            anchors.centerIn: parent
             width: 440
             implicitHeight: content.implicitHeight + Theme.panelPadding * 2
-            anchors.centerIn: parent
             color: Theme.bgBase
             border.width: 1
-            border.color: root.flow && root.flow.supplementaryIsError ? Theme.accentRed : Theme.bgBorder
+            border.color: root.flow?.supplementaryIsError ? Theme.accentRed : Theme.bgBorder
 
             ColumnLayout {
                 id: content
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: parent.verticalCenter
-                    margins: Theme.panelPadding
-                }
+                anchors.fill: parent
+                anchors.margins: Theme.panelPadding
                 spacing: Theme.sectionSpacing
 
                 RowLayout {
@@ -137,18 +126,16 @@ Scope {
 
                         IconImage {
                             anchors.fill: parent
-                            implicitSize: 32
-                            source: root.iconSource
-                            visible: root.iconSource !== ""
+                            visible: root.icon !== ""
+                            source: root.icon
                         }
 
-                        Text {
+                        StyledText {
                             anchors.centerIn: parent
-                            visible: root.iconSource === ""
+                            visible: root.icon === ""
                             text: "󰌾"
                             color: Theme.accentPrimary
                             font.pixelSize: 26
-                            font.family: Theme.fontFamily
                         }
                     }
 
@@ -156,141 +143,74 @@ Scope {
                         Layout.fillWidth: true
                         spacing: 4
 
-                        Text {
+                        Heading {
                             Layout.fillWidth: true
                             text: "Authentication required"
-                            color: Theme.textPrimary
-                            font.pixelSize: Theme.fontSize
-                            font.family: Theme.fontFamily
-                            font.bold: true
                         }
 
-                        Text {
+                        StyledText {
                             Layout.fillWidth: true
-                            text: root.flow ? root.flow.message : ""
+                            text: root.flow?.message ?? ""
                             color: Theme.textSecondary
-                            font.pixelSize: Theme.fontSize
-                            font.family: Theme.fontFamily
                             wrapMode: Text.Wrap
                         }
 
-                        Text {
+                        StyledText {
                             Layout.fillWidth: true
-                            visible: root.flow && root.flow.identities.length === 1 && root.flow.selectedIdentity !== null
-                            text: root.flow && root.flow.selectedIdentity ? "Authenticating as " + (root.flow.selectedIdentity.displayName || root.flow.selectedIdentity.string) : ""
+                            visible: root.flow?.identities.length === 1 && root.flow.selectedIdentity !== null
+                            text: "Authenticating as " + root.identityName(root.flow?.selectedIdentity)
                             color: Theme.textMuted
-                            font.pixelSize: Theme.fontSize
-                            font.family: Theme.fontFamily
                             elide: Text.ElideRight
                         }
                     }
                 }
 
-                // identity picker, only when there is something to pick
+                // identity picker, only when there is a choice
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: (root.flow?.identities.length ?? 0) > 1
                     spacing: 4
-                    visible: root.flow && root.flow.identities.length > 1
 
                     Repeater {
-                        model: root.flow && root.flow.identities.length > 1 ? root.flow.identities : []
+                        model: parent.visible ? root.flow.identities : []
 
-                        Rectangle {
-                            id: identityButton
+                        StyledButton {
                             required property var modelData
 
-                            readonly property bool selected: root.flow !== null && root.flow.selectedIdentity === modelData
-
                             Layout.fillWidth: true
-                            implicitHeight: 26
-                            activeFocusOnTab: true
-                            color: identityHover.containsMouse || identityButton.activeFocus ? Theme.bgHover : selected ? Theme.bgSelected : Theme.bgSurface
-                            border.width: 1
-                            border.color: identityButton.activeFocus || selected ? Theme.accentPrimary : Theme.bgBorder
-
-                            Accessible.role: Accessible.Button
-                            Accessible.name: "Authenticate as " + (identityButton.modelData.displayName || identityButton.modelData.string)
-
-                            Keys.onReturnPressed: root.selectIdentity(identityButton.modelData)
-                            Keys.onEnterPressed: root.selectIdentity(identityButton.modelData)
-                            Keys.onSpacePressed: root.selectIdentity(identityButton.modelData)
-
-                            Text {
-                                anchors.centerIn: parent
-                                width: parent.width - 12
-                                text: identityButton.modelData.displayName || identityButton.modelData.string
-                                color: identityButton.selected ? Theme.accentPrimary : Theme.textPrimary
-                                font.pixelSize: Theme.fontSize
-                                font.family: Theme.fontFamily
-                                elide: Text.ElideRight
-                                horizontalAlignment: Text.AlignHCenter
-                            }
-
-                            MouseArea {
-                                id: identityHover
-                                anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.selectIdentity(identityButton.modelData)
-                            }
+                            ghost: true
+                            text: root.identityName(modelData)
+                            checked: root.flow?.selectedIdentity === modelData
+                            onClicked: root.flow.selectedIdentity = modelData
                         }
                     }
                 }
 
-                Text {
+                StyledText {
                     Layout.fillWidth: true
-                    visible: root.statusMessage !== ""
-                    text: root.statusMessage
+                    visible: text !== ""
+                    text: root.status
                     color: root.statusIsError ? Theme.accentRed : Theme.textSecondary
-                    font.pixelSize: Theme.fontSize
-                    font.family: Theme.fontFamily
                     wrapMode: Text.Wrap
                 }
 
                 RowLayout {
                     Layout.fillWidth: true
+                    visible: root.needsInput
                     spacing: Theme.sectionSpacing
-                    visible: root.flow && root.flow.isResponseRequired
 
-                    Text {
-                        Layout.alignment: Qt.AlignVCenter
+                    StyledText {
                         visible: text !== ""
-                        text: root.flow ? root.flow.inputPrompt : ""
+                        text: root.flow?.inputPrompt ?? ""
                         color: Theme.textSecondary
-                        font.pixelSize: Theme.fontSize
-                        font.family: Theme.fontFamily
                     }
 
-                    Rectangle {
+                    StyledTextField {
+                        id: password
                         Layout.fillWidth: true
-                        implicitHeight: 26
-                        color: Theme.bgSurfaceLow
-                        border.width: 1
-                        border.color: passwordInput.activeFocus ? Theme.accentPrimary : Theme.bgBorder
-
-                        TextInput {
-                            id: passwordInput
-                            anchors.fill: parent
-                            anchors.leftMargin: 8
-                            anchors.rightMargin: 8
-                            verticalAlignment: TextInput.AlignVCenter
-                            color: Theme.textPrimary
-                            selectionColor: Theme.accentPrimary
-                            selectedTextColor: Theme.bgBase
-                            font.pixelSize: Theme.fontSize
-                            font.family: Theme.fontFamily
-                            echoMode: root.flow && root.flow.responseVisible ? TextInput.Normal : TextInput.Password
-                            passwordCharacter: "*"
-                            activeFocusOnTab: true
-                            selectByMouse: true
-                            clip: true
-                            readOnly: !(root.flow && root.flow.isResponseRequired)
-                            opacity: root.flow && root.flow.isResponseRequired ? 1 : 0.6
-
-                            onAccepted: root.submit()
-
-                            Keys.onEscapePressed: root.cancel()
-                        }
+                        echoMode: root.flow?.responseVisible ? TextInput.Normal : TextInput.Password
+                        passwordCharacter: "*"
+                        onAccepted: root.submit()
                     }
                 }
 
@@ -302,74 +222,16 @@ Scope {
                         Layout.fillWidth: true
                     }
 
-                    Rectangle {
-                        id: cancelButton
-                        implicitWidth: cancelLabel.width + 20
-                        implicitHeight: 26
-                        activeFocusOnTab: true
-                        color: cancelHover.containsMouse || cancelButton.activeFocus ? Theme.bgSelected : Theme.bgInset
-                        border.width: 1
-                        border.color: cancelButton.activeFocus ? Theme.accentPrimary : Theme.bgBorder
-
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Cancel authentication"
-
-                        Keys.onReturnPressed: root.cancel()
-                        Keys.onEnterPressed: root.cancel()
-                        Keys.onSpacePressed: root.cancel()
-
-                        Text {
-                            id: cancelLabel
-                            anchors.centerIn: parent
-                            text: "Cancel"
-                            color: Theme.textSecondary
-                            font.pixelSize: Theme.fontSize
-                            font.family: Theme.fontFamily
-                        }
-
-                        MouseArea {
-                            id: cancelHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.cancel()
-                        }
+                    StyledButton {
+                        ghost: true
+                        text: "Cancel"
+                        onClicked: root.cancel()
                     }
 
-                    Rectangle {
-                        id: authButton
-                        visible: root.active
-                        opacity: root.flow && root.flow.isResponseRequired ? 1 : 0.5
-                        implicitWidth: authLabel.width + 20
-                        implicitHeight: 26
-                        activeFocusOnTab: true
-                        color: authHover.containsMouse || authButton.activeFocus ? Theme.bgSelected : Theme.bgInset
-                        border.width: 1
-                        border.color: Theme.accentPrimary
-
-                        Accessible.role: Accessible.Button
-                        Accessible.name: "Authenticate"
-
-                        Keys.onReturnPressed: root.submit()
-                        Keys.onEnterPressed: root.submit()
-                        Keys.onSpacePressed: root.submit()
-
-                        Text {
-                            id: authLabel
-                            anchors.centerIn: parent
-                            text: "Authenticate"
-                            color: Theme.accentPrimary
-                            font.pixelSize: Theme.fontSize
-                            font.family: Theme.fontFamily
-                        }
-
-                        MouseArea {
-                            id: authHover
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: root.submit()
-                        }
+                    StyledButton {
+                        enabled: root.needsInput
+                        text: "Authenticate"
+                        onClicked: root.submit()
                     }
                 }
             }

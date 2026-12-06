@@ -1,6 +1,5 @@
 //@ pragma IconTheme hicolor
 import Quickshell
-import Quickshell.Services.Pipewire
 import "bar"
 import "launcher"
 import "audio"
@@ -10,10 +9,6 @@ import "notifications"
 import "polkit"
 
 ShellRoot {
-    PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink]
-    }
-
     Bar {}
 
     AppLauncher {}
