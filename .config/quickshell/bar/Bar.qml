@@ -221,11 +221,17 @@ Scope {
                     }
                 }
 
+                Separator {
+                    vertical: true
+                    Layout.rightMargin: Theme.spacing
+                }
+
                 BarItem {
                     enabled: false
 
                     StyledText {
-                        text: Qt.formatDateTime(clock.date, "MMM dd, yyyy - hh:mm:ss AP")
+                        text: Qt.formatDateTime(clock.date, "hh:mm:ss AP\nMMM dd, yyyy")
+                        lineHeight: 0.8
                     }
                 }
             }

@@ -180,6 +180,13 @@ PopupPanel {
                     onClicked: root.run(["hyprctl", "dispatch", "hl.dsp.exit()"])
                 }
 
+                // boots the EAC entry once, the next reboot goes back to limine.
+                // pkexec refuses to run once its parent exits, so bash waits on it
+                PlaceRow {
+                    text: "Restart (EAC)"
+                    onClicked: root.run(["bash", "-c", "pkexec /usr/sbin/eac-setup boot || notify-send 'Restart (EAC)' 'eac-setup boot failed or was cancelled'"])
+                }
+
                 PlaceRow {
                     text: "Restart"
                     onClicked: root.run(["systemctl", "reboot"])
