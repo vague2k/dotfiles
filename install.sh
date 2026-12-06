@@ -41,7 +41,7 @@ else
     pkgs+=(
         ttf-iosevka-nerd zathura hyprland quickshell ghostty matugen awww cava
         grim slurp wl-clipboard blueman pipewire wireplumber pipewire-pulse
-        libnotify glib2 brave-bin nautilus texlive-binextra nvidia-utils
+        libnotify glib2 cachy-update brave-bin nautilus texlive-binextra nvidia-utils
     )
     if grep -q '^\[multilib\]' /etc/pacman.conf; then
         pkgs+=(steam)

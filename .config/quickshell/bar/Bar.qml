@@ -42,6 +42,10 @@ Scope {
         id: stats
     }
 
+    Updates {
+        id: updates
+    }
+
     SystemClock {
         id: clock
         precision: SystemClock.Seconds
@@ -102,6 +106,19 @@ Scope {
 
                     Glyph {
                         text: ""
+                    }
+                }
+
+                BarItem {
+                    enabled: !updates.upgrading
+                    onClicked: updates.upgrade()
+
+                    Glyph {
+                        text: ""
+                    }
+
+                    StyledText {
+                        text: updates.count
                     }
                 }
 

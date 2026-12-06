@@ -48,6 +48,15 @@ hl.window_rule({
   center = true,
 })
 
+-- System update terminal (quickshell bar update button)
+hl.window_rule({
+  name = "update-terminal-float",
+  match = { class = "^dev\\.update\\.terminal$" },
+  size = { "(monitor_w*0.45)", "(monitor_h*0.55)" },
+  float = true,
+  center = true,
+})
+
 -- World of Warcraft related rule
 --
 -- For the game window itself... static window rules are evaluated
