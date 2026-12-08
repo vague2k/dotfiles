@@ -20,11 +20,11 @@ output_path = '~/.config/tmux/themes/theme.conf'
 # regenerating the palette restyles the installed theme in place
 [templates.gtk3]
 input_path = '~/.local/state/theme/templates/gtk3.template'
-output_path = '~/.local/share/themes/Vague/gtk-3.0/vars.css'
+output_path = '~/.local/share/themes/Vague/gtk-3.0/gtk.css'
 
 [templates.gtk4]
 input_path = '~/.local/state/theme/templates/gtk4.template'
-output_path = '~/.local/share/themes/Vague/gtk-4.0/vars.css'
+output_path = '~/.local/share/themes/Vague/gtk-4.0/gtk.css'
 
 [templates.qt5]
 input_path = '~/.local/state/theme/templates/qt.template'

@@ -1,0 +1,4 @@
+/* GTK3 loads this when it uses Vague as the theme.
+ * Adwaita draws the widgets, gtk.css (rendered by matugen) restyles them. */
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@import url("gtk.css");
